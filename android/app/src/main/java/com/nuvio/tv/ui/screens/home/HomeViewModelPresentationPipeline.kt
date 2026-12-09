@@ -11,6 +11,7 @@ import com.nuvio.tv.core.poster.patternForScreen
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.core.tmdb.TmdbEnrichment
 import com.nuvio.tv.data.mediaserver.ServerItemRef
+import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
 import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
@@ -322,10 +323,27 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
             }
             .distinctUntilChanged()
 
-        combine(uiState, _currentLocaleTag, posterOverlay) { state, localeTag, overlay ->
+        // Chao: the seasonal row is prepended here (built first, then moved
+        // above Continue Watching by buildModernHomePresentation). The lists
+        // are memoized so the homeRows identity check below still holds.
+        var seasonalMemoKey: Triple<Any?, Any?, CatalogRow?>? = null
+        var seasonalMemo: Pair<List<HomeRow>, List<CatalogRow>> = emptyList<HomeRow>() to emptyList()
+        combine(uiState, _currentLocaleTag, posterOverlay, _chaoSeasonalRow) { state, localeTag, overlay, seasonal ->
+                val (homeRows, catalogRows) = if (seasonal == null) {
+                    state.homeRows to state.catalogRows
+                } else {
+                    val key = Triple<Any?, Any?, CatalogRow?>(state.homeRows, state.catalogRows, seasonal)
+                    val memoKey = seasonalMemoKey
+                    if (memoKey == null || memoKey.first !== key.first || memoKey.second !== key.second || memoKey.third != seasonal) {
+                        seasonalMemo = (if (state.homeRows.isEmpty()) emptyList() else listOf<HomeRow>(HomeRow.Catalog(seasonal)) + state.homeRows) to
+                            (listOf(seasonal) + state.catalogRows)
+                        seasonalMemoKey = key
+                    }
+                    seasonalMemo
+                }
                 ModernHomePresentationInput(
-                    homeRows = state.homeRows,
-                    catalogRows = state.catalogRows,
+                    homeRows = homeRows,
+                    catalogRows = catalogRows,
                     continueWatchingItems = overlay.continueWatchingItems,
                     upcomingItems = overlay.upcomingItems,
                     useLandscapePosters = state.modernLandscapePostersEnabled,

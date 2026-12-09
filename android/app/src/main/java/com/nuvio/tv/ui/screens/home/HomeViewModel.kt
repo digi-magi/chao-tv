@@ -158,6 +158,9 @@ class HomeViewModel @Inject constructor(
 
     internal val _currentLocaleTag = MutableStateFlow(LocaleCache.localeTag)
 
+    /** Chao: the hub's seasonal row (December = Christmas Movies), shown above Continue Watching. */
+    internal val _chaoSeasonalRow = MutableStateFlow<CatalogRow?>(null)
+
     fun notifyLocaleChanged() {
         val tag = LocaleCache.localeTag
         if (_currentLocaleTag.value != tag) {
@@ -363,6 +366,14 @@ class HomeViewModel @Inject constructor(
         }
 
         observeStartupAuthNotice()
+        viewModelScope.launch {
+            // Chao seasonal row: the hub says what is in season; re-ask every
+            // 3 h so the row appears on Dec 1 and goes away after Dec 31.
+            while (true) {
+                _chaoSeasonalRow.value = com.nuvio.tv.chao.ChaoSeasonal.fetch(addonRepository)
+                delay(3L * 60 * 60 * 1000)
+            }
+        }
         viewModelScope.launch {
             profileManager.activeProfileReady.first { it }
             observeLayoutPreferences()

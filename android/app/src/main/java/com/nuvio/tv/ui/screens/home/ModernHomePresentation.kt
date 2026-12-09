@@ -164,7 +164,8 @@ internal fun buildModernHomePresentation(
                             key = rowKey,
                             title = catalogRowTitle(
                                 row = row,
-                                showCatalogTypeSuffix = input.showCatalogTypeSuffix,
+                                showCatalogTypeSuffix = input.showCatalogTypeSuffix &&
+                                    !com.nuvio.tv.chao.ChaoSeasonal.isSeasonal(row.catalogId, row.addonId),
                                 strTypeMovie = strTypeMovie,
                                 strTypeSeries = strTypeSeries
                             ),
@@ -328,9 +329,16 @@ internal fun buildModernHomePresentation(
         cache.collectionRows.keys.retainAll(activeCollectionKeys)
     }
 
-    val lookups = buildCarouselRowLookups(rows)
+    // Chao: the seasonal row (December = Christmas Movies) goes above
+    // Continue Watching; every other row moves down one place.
+    val seasonalIndex = rows.indexOfFirst { com.nuvio.tv.chao.ChaoSeasonal.isSeasonal(it.catalogId, it.addonId) }
+    val orderedRows = if (seasonalIndex > 0) {
+        listOf(rows[seasonalIndex]) + rows.filterIndexed { i, _ -> i != seasonalIndex }
+    } else rows
+
+    val lookups = buildCarouselRowLookups(orderedRows)
     return ModernHomePresentationState(
-        rows = rows.asStable(),
+        rows = orderedRows.asStable(),
         lookups = lookups
     )
 }

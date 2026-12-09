@@ -19,6 +19,7 @@ It plays from Stremio-compatible add-ons, mainly a self-hosted local-cache add-o
 | Playback | Auto Select Stream on by default, so play and resume start immediately |
 | Sync | **Chao Sync**: watch progress, Library and watched marks shared by every Chao TV in the house (Apple TV and Google TV) |
 | Agent link | **ChaoLink**: the house agent can open, play, pause, seek and read state |
+| Seasonal row | When the hub says a season is on (December = **Christmas Movies**), that row is Home's top row and Continue Watching and everything else move down one place. Google TV: Modern home layout |
 | Updates | Update and announcement checks point at this repo, not upstream |
 
 The house switches live in [`tvosApp/NuvioTV/Sources/Core/ChaoTV.swift`](tvosApp/NuvioTV/Sources/Core/ChaoTV.swift). The new code lives in [`Core/ChaoTV/`](tvosApp/NuvioTV/Sources/Core/ChaoTV/).
@@ -36,6 +37,7 @@ Chao Sync and ChaoLink talk to a small hub at `/chaotv` on the same server as th
 | `POST /chaotv/link/state` | app | Report what is on screen (after each command and every 15 s) |
 | `POST /chaotv/cmd` | agent | Send a command to a device, optionally waiting for the result |
 | `GET /chaotv/devices` | agent | List connected devices and their last state |
+| `GET /chaotv/seasonal` | app | The seasonal top row: `{active, title, metas}`. December = Christmas Movies (IMDb `christmas-movie` keyword, most popular first, out 90+ days); `active: false` the rest of the year. `?force=1` returns it any month, for testing |
 
 ### Agent commands
 
@@ -88,6 +90,9 @@ On a Mac you can build locally with Xcode 27, [mise](https://mise.jdx.dev) and [
 The `upstream` remote is `bobsupra/NuvioTVOS`. Chao TV's changes are kept small and mostly confined to `Core/ChaoTV*` plus a few marked hooks (search for `Chao TV`), so upstream fixes can be merged in.
 
 ## Changelog
+
+### Apple TV build 10 + Google TV build 6
+- **Christmas Movies on top all December.** Home asks the hub for a seasonal row on start, when the app comes back to the front (Apple TV) or every 3 hours (Google TV). While the hub says a season is on, that row comes first and Continue Watching and every other row move down one place. The hub decides the season, so nothing needs a new build in January.
 
 ### Google TV build 5
 - **No more doubled audio with an audio-effects app.** The player told effect apps (RootlessJamesDSP on the projector) that its audio session was 0, because Media3 1.8 only creates the real session id a moment after the player starts. The effects app then played its processed copy on top of the unmuted original. The real id is now announced as soon as it exists, and session 0 is never announced.

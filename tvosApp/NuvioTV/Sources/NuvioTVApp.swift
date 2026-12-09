@@ -4962,6 +4962,7 @@ private final class TVHomeFocusWork {
         let upCount: Int
         let upFirstId: String?
         let localCount: Int
+        let seasonalCount: Int
         let jellyfinCount: Int
         let storeRevision: UInt
         let hideUnreleased: Bool
@@ -5443,6 +5444,8 @@ struct TVHomeView: View {
     @State private var isBannerDismissed = false
 
     @State private var localTitlesSection: TVHomeSection?
+    /// Chao: the hub's seasonal row (December = Christmas Movies), pinned above Continue Watching.
+    @State private var chaoSeasonalSection: TVHomeSection?
     @State private var jellyfinSections: [TVHomeSection] = []
     @State private var isLoading = true
     @State private var profileGateFailedLoadIdentity: TVHomeContentIdentity?
@@ -5882,6 +5885,13 @@ struct TVHomeView: View {
         }
         .task(id: "\(contentIdentity.profileId):smbLocalTitles:\(smbLocalRowEnabled)") {
             await loadLocalTitlesSection()
+        }
+        .task(id: "\(contentIdentity.profileId):chaoSeasonal") {
+            await loadChaoSeasonalSection()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in
+            // The season can start or end while the app sits suspended.
+            Task { await loadChaoSeasonalSection() }
         }
         .onReceive(NotificationCenter.default.publisher(for: SMBLibraryIndex.changedNotification).receive(on: RunLoop.main)) { _ in
             guard isActive && !isFullScreenOverlayPresented else { return }
@@ -8280,6 +8290,7 @@ struct TVHomeView: View {
             upCount: continueWatchingVisible ? upcomingMetas.count : 0,
             upFirstId: continueWatchingVisible ? upcomingMetas.first?.id : nil,
             localCount: localTitlesSection?.items.count ?? 0,
+            seasonalCount: chaoSeasonalSection?.items.count ?? 0,
             jellyfinCount: jellyfinSections.reduce(0) { $0 + $1.items.count },
             storeRevision: store.sectionsRevision,
             hideUnreleased: hideUnreleased,
@@ -8310,7 +8321,9 @@ struct TVHomeView: View {
             items: calendarToday.metas,
             posterShape: continueWatchingLandscape ? "landscape" : "poster"
         )
-        let pinnedSections = ((continueWatching.isEmpty || !continueWatchingVisible) ? [] : [resumeSection])
+        // Chao: the seasonal row goes first; Continue Watching and the rest move down.
+        let pinnedSections = [chaoSeasonalSection].compactMap { $0 }
+            + ((continueWatching.isEmpty || !continueWatchingVisible) ? [] : [resumeSection])
             + ((upcomingMetas.isEmpty || !continueWatchingVisible) ? [] : [upcomingSection])
             + ((calendarToday.isEmpty || !homeCalendarToday) ? [] : [calendarTodaySection])
             + [localTitlesSection].compactMap { $0 }
@@ -9946,6 +9959,29 @@ struct TVHomeView: View {
 
     private func refreshWatchedTitles() {
         watchedTitleKeys = WatchedStore.visibleWholeTitleIdentityKeys()
+    }
+
+    @MainActor
+    private func loadChaoSeasonalSection() async {
+        guard collectionHome == nil,
+              contentIdentity.profileId != "none", !contentIdentity.profileId.isEmpty,
+              let row = await ChaoSeasonal.fetch() else {
+            if chaoSeasonalSection != nil {
+                chaoSeasonalSection = nil
+                focusWork.cachedVisibleSections = nil
+            }
+            return
+        }
+        if chaoSeasonalSection?.title == row.title,
+           chaoSeasonalSection?.items.map(\.id) == row.items.map(\.id) { return }
+        chaoSeasonalSection = TVHomeSection(
+            id: ChaoSeasonal.sectionId,
+            title: row.title,
+            items: row.items,
+            contentType: "movie",
+            posterShape: "poster"
+        )
+        focusWork.cachedVisibleSections = nil
     }
 
     @MainActor
@@ -11750,6 +11786,7 @@ final class TVHomeStore: ObservableObject {
             TVHomeSection.upcomingId,
             TVHomeSection.localTitlesId,
             TVHomeSection.jellyfinId,
+            ChaoSeasonal.sectionId,
         ]
         var seenIds = Set<String>()
         let rows = sections
