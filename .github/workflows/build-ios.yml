@@ -1,0 +1,79 @@
+name: Build iPhone IPA
+
+# Builds the iPhone app (mobile/, fork of NuvioMedia/NuvioMobile) as an unsigned
+# IPA on GitHub's hosted Xcode 27 Mac. The IPA is re-signed in Signulous.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, iphone]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-ios.yml'
+      - '!**.md'
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      KOTLIN_DAEMON_JVMARGS: -Xmx2048M
+      NUVIO_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      # "appstore" = upstream's variant without P2P, Usenet or plugins.
+      NUVIO_IOS_DISTRIBUTION: appstore
+      MPVKIT_COMMIT: 8069ee2b99f57ecaea06e14b1e0884ed0dc70275
+    steps:
+      # No submodules: android/ and mobile/ carry dangling upstream gitlinks.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Kotlin Native
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mobile/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Fetch MPVKit (pinned)
+        run: |
+          rm -rf MPVKit
+          git init -q MPVKit
+          git -C MPVKit fetch -q --depth 1 https://github.com/NuvioMedia/MPVKit.git "$MPVKIT_COMMIT"
+          git -C MPVKit checkout -q FETCH_HEAD
+          test -f MPVKit/Package.swift
+
+      - name: Local properties (no Nuvio backend; placeholders so the client builds)
+        run: |
+          {
+            echo 'NUVIO_SUPABASE_URL=https://supabase.invalid'
+            echo 'NUVIO_SUPABASE_ANON_KEY=chao-tv-no-account'
+            echo 'INTRODB_API_URL=https://api.introdb.app/'
+          } > local.properties
+
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -version
+          ./scripts/build-ios-ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: chao-tv-iphone-ipa
+          path: mobile/build/ios-ipa/*.ipa
+          retention-days: 30
+          if-no-files-found: error

@@ -31,7 +31,7 @@ fi
 cd "${repository_root}"
 build_environment=(
     env
-    NUVIO_IOS_DISTRIBUTION=full
+    NUVIO_IOS_DISTRIBUTION="${NUVIO_IOS_DISTRIBUTION:-full}"
     CLANG_MODULE_CACHE_PATH="${clang_module_cache}"
     SWIFTPM_MODULECACHE_OVERRIDE="${swiftpm_module_cache}"
 )

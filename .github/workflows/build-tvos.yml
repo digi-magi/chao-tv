@@ -10,6 +10,9 @@ on:
       - '**.md'
       - 'docs/**'
       - 'android/**'
+      - 'mobile/**'
+      - '.github/workflows/build-ios.yml'
+      - '.github/workflows/build-android.yml'
 
 concurrency:
   group: build-tvos
