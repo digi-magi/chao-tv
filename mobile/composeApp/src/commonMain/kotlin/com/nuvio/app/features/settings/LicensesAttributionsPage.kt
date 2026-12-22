@@ -48,7 +48,7 @@ private const val PremiumizeUrl = "https://www.premiumize.me"
 private const val TorboxUrl = "https://torbox.app"
 private const val MdbListUrl = "https://mdblist.com"
 private const val IntroDbUrl = "https://introdb.app/"
-private const val NuvioRepositoryUrl = "https://github.com/NuvioMedia/NuvioMobile"
+private const val NuvioRepositoryUrl = "https://github.com/digi-magi/chao-tv"
 private const val MpvKitUrl = "https://github.com/mpvkit/MPVKit"
 private const val ApacheLicenseUrl = "https://www.apache.org/licenses/LICENSE-2.0"
 private const val SherpaOnnxUrl = "https://github.com/k2-fsa/sherpa-onnx"
@@ -361,44 +361,6 @@ private fun PlainStackDivider() {
 }
 
 private fun attributionItems(): List<AttributionItem> = listOf(
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_tmdb_title,
-        bodyRes = Res.string.settings_licenses_attributions_tmdb_body,
-        logo = IntegrationLogo.Tmdb,
-        link = TmdbUrl,
-    ),
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_trakt_title,
-        bodyRes = Res.string.settings_licenses_attributions_trakt_body,
-        logo = IntegrationLogo.Trakt,
-        link = TraktUrl,
-    ),
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_simkl_title,
-        bodyRes = Res.string.settings_licenses_attributions_simkl_body,
-        logo = IntegrationLogo.Simkl,
-        link = SimklUrl,
-    ),
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_premiumize_title,
-        bodyRes = Res.string.settings_licenses_attributions_premiumize_body,
-        logo = null,
-        logoUrl = PremiumizeCloudLibraryPosterUrl,
-        link = PremiumizeUrl,
-    ),
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_torbox_title,
-        bodyRes = Res.string.settings_licenses_attributions_torbox_body,
-        logo = null,
-        logoUrl = cloudLibraryDisplayArtworkUrl(TorboxCloudLibraryPosterUrl),
-        link = TorboxUrl,
-    ),
-    AttributionItem(
-        titleRes = Res.string.settings_licenses_attributions_mdblist_title,
-        bodyRes = Res.string.settings_licenses_attributions_mdblist_body,
-        logo = IntegrationLogo.MdbList,
-        link = MdbListUrl,
-    ),
     AttributionItem(
         titleRes = Res.string.settings_licenses_attributions_introdb_title,
         bodyRes = Res.string.settings_licenses_attributions_introdb_body,

@@ -135,6 +135,8 @@ object NetworkStatusRepository {
         if (!internetReachable) {
             return NetworkCondition.NoInternet
         }
+        // No account server to reach, so having internet is all that counts.
+        if (com.nuvio.app.chao.ChaoTv.SKIPS_LOGIN) return NetworkCondition.Online
 
         val supabaseReachable = SupabaseEndpointConfig.restEndpointUrls().any { url ->
             probeReachable(

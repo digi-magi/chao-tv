@@ -672,8 +672,8 @@ final class AppNavigationCoordinator: ObservableObject {
 
     init() {
         profileTabInteraction.onLongPress = { [weak self] in
-            guard let self, self.isAppReady else { return }
-            self.isProfileSwitcherPresented = true
+            // Chao TV has one shared profile, so there is nothing to switch.
+            _ = self
         }
     }
 

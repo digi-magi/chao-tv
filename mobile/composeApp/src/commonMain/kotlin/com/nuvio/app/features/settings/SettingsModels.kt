@@ -47,6 +47,10 @@ internal enum class SettingsCategory(
     System(Res.string.settings_group_system, Icons.Rounded.Settings),
 }
 
+/** Chao TV: no account and no outside services, so those two groups are not shown. */
+internal val visibleSettingsCategories: List<SettingsCategory> =
+    SettingsCategory.entries.filter { it != SettingsCategory.You && it != SettingsCategory.Services }
+
 internal enum class SettingsPage(
     val titleRes: StringResource,
     val category: SettingsCategory,

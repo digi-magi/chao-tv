@@ -16,7 +16,7 @@ internal fun LazyListScope.settingsRootContent(
     onWatchPartyClick: (() -> Unit)? = null,
     category: SettingsCategory? = null,
 ) {
-    SettingsCategory.entries.filter { category == null || it == category }.forEach { group ->
+    visibleSettingsCategories.filter { category == null || it == category }.forEach { group ->
         item(key = group.name) {
             SettingsGroup(isTablet = isTablet) {
                 when (group) {

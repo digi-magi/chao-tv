@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.chao.ChaoTv
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -155,7 +156,7 @@ internal fun AppTabHost(
                     onPreviewClick = actions.onPosterClick,
                     onPreviewLongClick = actions.onPosterLongClick,
                     onDownloadsClick = actions.onDownloadsClick,
-                    onCalendarClick = actions.onCalendarClick,
+                    onCalendarClick = actions.onCalendarClick.takeIf { ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS },
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             }
@@ -169,7 +170,7 @@ internal fun AppTabHost(
                     rootActionsEnabled = state.rootActionsEnabled,
                     isSelectedTab = selectedTab == AppScreenTab.Settings,
                     onNavigatePage = actions.onSettingsPageClick,
-                    onSwitchProfile = actions.onSwitchProfile,
+                    onSwitchProfile = actions.onSwitchProfile.takeUnless { ChaoTv.SKIPS_LOGIN },
                     onHomescreenClick = actions.onHomescreenSettingsClick,
                     onCatalogsClick = actions.onCatalogsSettingsClick,
                     onMetaScreenClick = actions.onMetaScreenSettingsClick,

@@ -174,6 +174,7 @@ fun HomeScreen(
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
     val continueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val chaoSeasonalSection by com.nuvio.app.chao.ChaoSeasonal.section.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val watchProgressUiState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     val effectiveWatchProgressSource = watchProgressUiState.source
@@ -1147,6 +1148,22 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+            }
+
+            chaoSeasonalSection?.let { seasonal ->
+                item(key = seasonal.key, contentType = "catalog") {
+                    HomeCatalogRowSection(
+                        section = seasonal,
+                        entries = seasonal.items,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                        sectionPadding = homeSectionPadding,
+                        onViewAllClick = null,
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
                 }
             }
 

@@ -31,8 +31,6 @@ import nuvio.composeapp.generated.resources.updates_debug_test_description
 import nuvio.composeapp.generated.resources.updates_debug_test_title
 import org.jetbrains.compose.resources.stringResource
 
-private const val PRIVACY_POLICY_URL = "https://nuvio.tv/privacy-policy"
-
 internal fun LazyListScope.aboutSettingsContent(
     isTablet: Boolean,
     onSupportersContributorsClick: () -> Unit,
@@ -42,7 +40,6 @@ internal fun LazyListScope.aboutSettingsContent(
     showSupportersContributorsPage: Boolean,
 ) {
     item {
-        val uriHandler = LocalUriHandler.current
         SettingsSection(
             title = stringResource(Res.string.compose_settings_root_about_section),
             isTablet = isTablet,
@@ -58,14 +55,6 @@ internal fun LazyListScope.aboutSettingsContent(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                 }
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.compose_settings_page_privacy_policy),
-                    description = stringResource(Res.string.compose_settings_root_privacy_policy_description),
-                    icon = Icons.Rounded.Policy,
-                    isTablet = isTablet,
-                    onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_licenses_attributions),
                     description = stringResource(Res.string.about_licenses_attributions_subtitle),

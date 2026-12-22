@@ -1,6 +1,6 @@
 # Chao TV
 
-A house-built streaming app for **Apple TV** (`tvosApp/`, fork of NuvioTVOS) and **Google TV** (`android/`, fork of [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV), GPL-3.0). Both talk to the same house hub, so watch progress follows you between TVs.
+A house-built streaming app for **Apple TV** (`tvosApp/`, fork of NuvioTVOS) and **Google TV** (`android/`, fork of [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV), GPL-3.0). A third app covers the **iPhone** (`mobile/`, fork of [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile), GPL-3.0). All of them talk to the same house hub, so watch progress, Library and watched marks follow you between screens.
 
 A house-built Apple TV streaming app: simple, Omni-style, and made for one household's setup. Chao TV is a fork of [NuvioTVOS](https://github.com/bobsupra/NuvioTVOS), which is GPL-3.0, so this fork is GPL-3.0 too. The upstream project's README is kept at [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md).
 
@@ -79,6 +79,21 @@ Ids are IMDb ids (`tt...`); `type` is `movie` or `series`. "This" is the title o
   - Elsewhere, edits are marked `Chao TV`: app id `com.digimagi.chaotv`, "Nuvio" renamed in all string resources, the account/profile/Watch Party/Integration/Tracking settings hidden, P2P forced off, and LED-Chao icons and banners.
 - **Build:** `.github/workflows/build-android.yml` runs on GitHub's Ubuntu runner and produces the `chao-tv-apk` artifact. It is signed with the committed house key `android/chao/chaotv-release.p12` (see `android/chao/README.md`), so updates install over the previous version with `adb install -r`.
 
+## iPhone (mobile/)
+
+- **Source:** `mobile/` is NuvioMedia/NuvioMobile (`cmp-rewrite` branch) added as a squashed git subtree. Update it with `git subtree pull --prefix=mobile https://github.com/NuvioMedia/NuvioMobile.git cmp-rewrite --squash`.
+- **House changes:** live in `mobile/composeApp/src/commonMain/kotlin/com/nuvio/app/chao/`.
+  - `ChaoTv.kt`: switches and first-run defaults (no sign-in, one shared profile, Cinemeta installed, Auto Play on the first stream).
+  - `ChaoSync.kt`: the same `/chaotv/progress|library|watched` wire format as the TVs. It refuses to send a mass removal, so a store that failed to load can't empty the TVs' libraries.
+  - `ChaoLink.kt`: the agent link. iOS suspends apps in the background, so commands work while the app is open.
+  - `ChaoSeasonal.kt`: the seasonal top row.
+  - Elsewhere: the account, profile, Watch Party, Calendar, tracking, Debrid, cloud library and media server screens are hidden, "Nuvio" is renamed in every language, and the art is the LED Chao.
+- **Variant:** upstream's `appstore` distribution, which has no P2P, Usenet or plugins.
+- **Identity:** `com.digimagi.chaotv.iphone`, URL scheme `chaotv://`. `chaotv://addon?url=<manifest URL>` installs an add-on.
+- **Commands:** `status`, `play`, `resume`, `pause`, `stop`, `seek`, `open`, `tab`, `home`, `back`, `continue`, `library`, `watched`, `unwatched`, `forget`, `tracks`, `audio`, `subtitle`, `next`, `setting` (`deviceName`, `autoPlay`), `toast`, `sync`, `addon`, `addons`. Not on iPhone: `search`, `screen`, `press`, and the `scope` option of `watched`.
+- **Build:** `.github/workflows/build-ios.yml` produces the unsigned `chao-tv-iphone-ipa` artifact, which is then signed with a sideload-signing service. `.github/workflows/check-ios-kotlin.yml` compiles the shared code on Linux for a quicker answer.
+- **Art:** the launch symbol, wordmarks and icons are generated, not drawn by hand.
+
 ## Building
 
 There is no local Mac. Every push to `main` that touches code builds an **unsigned IPA** on GitHub's hosted Xcode 27 runner ([`.github/workflows/build-tvos.yml`](.github/workflows/build-tvos.yml), about 18 minutes). The workflow runs [`scripts/build-ipa.sh`](scripts/build-ipa.sh) and uploads the IPA as the `chao-tv-ipa` artifact. The IPA is then signed for the Apple TV with a sideload-signing service and installed.
@@ -90,6 +105,15 @@ On a Mac you can build locally with Xcode 27, [mise](https://mise.jdx.dev) and [
 The `upstream` remote is `bobsupra/NuvioTVOS`. Chao TV's changes are kept small and mostly confined to `Core/ChaoTV*` plus a few marked hooks (search for `Chao TV`), so upstream fixes can be merged in.
 
 ## Changelog
+
+### iPhone build 1
+- First iPhone version: NuvioMobile with the Chao changes.
+  - Rename, LED Chao icon, launch screen and wordmark.
+  - Opens straight to Home: no sign-in, no profile picker.
+  - **Chao Sync** with the Apple TV and Google TV.
+  - The **agent link** with on-screen confirmations.
+  - The seasonal top row.
+  - Slim Settings; Auto Play on the first stream.
 
 ### Apple TV build 10 + Google TV build 6
 - **Christmas Movies on top all December.** Home asks the hub for a seasonal row on start, when the app comes back to the front (Apple TV) or every 3 hours (Google TV). While the hub says a season is on, that row comes first and Continue Watching and every other row move down one place. The hub decides the season, so nothing needs a new build in January.

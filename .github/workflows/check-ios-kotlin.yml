@@ -1,0 +1,41 @@
+name: Check iPhone Kotlin
+
+# Compiles the shared Kotlin of mobile/ on Linux. Much quicker to get than a Mac,
+# so ordinary compile errors show up before the IPA build does.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, iphone]
+    paths:
+      - 'mobile/composeApp/**'
+      - 'mobile/gradle/**'
+      - '.github/workflows/check-ios-kotlin.yml'
+
+concurrency:
+  group: check-ios-kotlin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Local properties (placeholders)
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo 'NUVIO_SUPABASE_URL=https://supabase.invalid'
+            echo 'NUVIO_SUPABASE_ANON_KEY=chao-tv-no-account'
+            echo 'INTRODB_API_URL=https://api.introdb.app/'
+          } > local.properties
+      - name: Compile shared code
+        run: ./gradlew :composeApp:compileAndroidMain --console=plain --stacktrace

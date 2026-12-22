@@ -61,6 +61,11 @@ import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.navigation.PosterNavigationState
 import com.nuvio.app.navigation.posterNavigationEntry
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.nuvio.app.chao.ChaoLink
+import com.nuvio.app.chao.ChaoNavRequest
+import com.nuvio.app.chao.ChaoSync
+import com.nuvio.app.chao.ChaoTv
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
@@ -381,7 +386,7 @@ internal fun MainAppContent(
     val nativeTabHomeTitle = stringResource(Res.string.compose_nav_home)
     val nativeTabSearchTitle = stringResource(Res.string.compose_nav_search)
     val nativeTabLibraryTitle = stringResource(Res.string.compose_nav_library)
-    val nativeTabProfileTitle = stringResource(Res.string.compose_nav_profile)
+    val nativeTabProfileTitle = stringResource(Res.string.compose_settings_page_root)
     val nativeSwitchProfileTitle = stringResource(Res.string.compose_settings_root_switch_profile_title)
     val nativeAddProfileTitle = stringResource(Res.string.compose_profile_add_profile)
     val homescreenSettingsTitle = stringResource(Res.string.compose_settings_page_homescreen)
@@ -675,6 +680,33 @@ internal fun MainAppContent(
                 }
             }
         }
+    }
+
+    // Chao TV: hub sync and the agent link run while the app is on screen.
+    LaunchedEffect(activeProfileIndex) {
+        if (!ownsAppRuntime || activeProfileIndex == null) return@LaunchedEffect
+        ChaoTv.applyFirstRunDefaults()
+        try {
+            AppForegroundMonitor.events().collect { visibility ->
+                when (visibility) {
+                    AppVisibility.Foreground -> {
+                        ChaoSync.start()
+                        ChaoLink.start()
+                    }
+                    AppVisibility.Background -> {
+                        ChaoSync.flushAndStop()
+                        ChaoLink.stop()
+                    }
+                }
+            }
+        } finally {
+            ChaoSync.stop()
+            ChaoLink.stop()
+        }
+    }
+    LifecycleStartEffect(selectedTab, currentRoute) {
+        if (currentRoute is TabsRoute) ChaoLink.tab = selectedTab.name
+        onStopOrDispose { }
     }
 
     LaunchedEffect(authState, activeProfileIndex) {
@@ -1109,6 +1141,54 @@ internal fun MainAppContent(
                 manualSelection = true,
                 startFromBeginning = resumePositionMs == null,
             )
+        }
+
+        LaunchedEffect(navController) {
+            if (!ownsAppRuntime) return@LaunchedEffect
+            ChaoLink.nav.collect { request ->
+                when (request) {
+                    is ChaoNavRequest.Tab -> activateTab(
+                        when (request.name) {
+                            "search" -> AppScreenTab.Search
+                            "library" -> AppScreenTab.Library
+                            "settings" -> AppScreenTab.Settings
+                            else -> AppScreenTab.Home
+                        },
+                    )
+                    is ChaoNavRequest.Open -> {
+                        activateTab(AppScreenTab.Home)
+                        navController.navigate(
+                            DetailRoute(type = request.type, id = request.id, title = request.title),
+                        ) { launchSingleTop = true }
+                    }
+                    is ChaoNavRequest.Play -> {
+                        activateTab(AppScreenTab.Home)
+                        launchPlaybackWithDownloadPreference(
+                            type = request.type,
+                            videoId = if (request.season != null && request.episode != null) {
+                                "${request.id}:${request.season}:${request.episode}"
+                            } else {
+                                request.id
+                            },
+                            parentMetaId = request.id,
+                            parentMetaType = request.type,
+                            title = request.title,
+                            logo = request.logo,
+                            poster = request.poster,
+                            background = request.background,
+                            seasonNumber = request.season,
+                            episodeNumber = request.episode,
+                            episodeTitle = request.episodeTitle,
+                            episodeThumbnail = null,
+                            pauseDescription = null,
+                            resumePositionMs = request.resumePositionMs,
+                            resumeProgressFraction = null,
+                            manualSelection = false,
+                            startFromBeginning = request.fromStart,
+                        )
+                    }
+                }
+            }
         }
 
         val onPlay: ContentPlayAction =
@@ -1621,6 +1701,13 @@ internal fun MainAppContent(
                     )
                 }
                 entry<DetailRoute> { route ->
+                    LifecycleStartEffect(route) {
+                        val screen = ChaoLink.Screen(route.id, route.type, route.title) {
+                            navController.popBackStack(route)
+                        }
+                        ChaoLink.screenOpened(screen)
+                        onStopOrDispose { ChaoLink.screenClosed(screen) }
+                    }
                     DetailsDestination(
                         route = route,
                         navController = navController,

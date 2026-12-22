@@ -47,6 +47,9 @@ object AuthRepository {
         if (initialized) return
         initialized = true
 
+        // Chao TV has no accounts: the first launch makes a local user, stored on this phone only.
+        if (com.nuvio.app.chao.ChaoTv.SKIPS_LOGIN && AuthStorage.loadAnonymousUserId() == null) signInAnonymously()
+
         val savedAnonId = AuthStorage.loadAnonymousUserId()
         if (savedAnonId != null) {
             _state.value = AuthState.Authenticated(

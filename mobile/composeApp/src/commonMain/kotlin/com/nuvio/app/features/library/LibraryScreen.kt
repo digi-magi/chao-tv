@@ -398,7 +398,7 @@ fun LibraryScreen(
                                 }
                             },
                         )
-                        LibrarySourceSwitch(
+                        if (com.nuvio.app.chao.ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS) LibrarySourceSwitch(
                             selectedMode = sourceMode,
                             showServers = hasServers,
                             onModeSelected = { mode ->

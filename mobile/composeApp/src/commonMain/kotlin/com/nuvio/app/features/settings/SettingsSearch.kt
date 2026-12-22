@@ -1004,7 +1004,15 @@ internal fun settingsSearchEntries(
         )
     }
 
-    return entries
+    val hiddenRows = setOf(
+        "trakt-attribution", "simkl-attribution", "premiumize-attribution", "torbox-attribution",
+        "mdblist-attribution", "tmdb-attribution",
+    )
+    return entries.filter { entry ->
+        entry.key !in hiddenRows &&
+            entry.target != SettingsSearchTarget.SwitchProfile &&
+            (entry.target as? SettingsSearchTarget.Page)?.page?.isEnabledByPolicy() != false
+    }
 }
 
 private data class PlaybackSearchRow(

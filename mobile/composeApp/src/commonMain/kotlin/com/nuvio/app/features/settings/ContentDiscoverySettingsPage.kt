@@ -74,7 +74,7 @@ internal fun LazyListScope.contentDiscoveryContent(
                     isTablet = isTablet,
                     onClick = onAddonsClick,
                 )
-                SettingsNavigationRow(
+                if (com.nuvio.app.chao.ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS) SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_media_servers),
                     description = stringResource(Res.string.settings_content_discovery_media_servers_description),
                     isTablet = isTablet,

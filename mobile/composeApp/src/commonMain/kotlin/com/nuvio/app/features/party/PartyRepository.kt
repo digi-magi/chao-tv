@@ -1,6 +1,7 @@
 package com.nuvio.app.features.party
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.chao.ChaoTv
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.ServerConfigurationRepository
@@ -73,8 +74,12 @@ object PartyRepository {
 
     private val _enabled = MutableStateFlow(true)
     val available: StateFlow<Boolean> = combine(ServerConfigurationRepository.active, _enabled) { server, enabled ->
-        server.capabilities.watchParty && enabled
-    }.stateIn(scope, SharingStarted.Eagerly, ServerConfigurationRepository.active.value.capabilities.watchParty)
+        ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS && server.capabilities.watchParty && enabled
+    }.stateIn(
+        scope,
+        SharingStarted.Eagerly,
+        ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS && ServerConfigurationRepository.active.value.capabilities.watchParty,
+    )
 
     private var channel: PartyChannel? = null
     private var sessionScope: CoroutineScope? = null
@@ -552,6 +557,7 @@ object PartyRepository {
     }
 
     private suspend fun refreshEnabled() {
+        if (!ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS) return
         if (!ServerConfigurationRepository.active.value.capabilities.watchParty) return
         val enabled = runRemote { PartyApi.enabled() } ?: return
         _enabled.value = enabled

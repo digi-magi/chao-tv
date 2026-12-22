@@ -373,6 +373,21 @@ object LibraryRepository {
         pushToServer(snapshot)
     }
 
+    /** Chao Sync: rows from the house hub, with their own dates; nothing is pushed upstream. */
+    internal fun applyExternalLibrary(upserts: Collection<LibraryItem>, removals: Collection<Pair<String, String>>) {
+        ensureLoaded()
+        var latest: LibraryLocalSnapshot? = null
+        upserts.forEach { item -> latest = localState.upsert(item) }
+        removals.forEach { (id, type) ->
+            val result = localState.remove(id, type)
+            if (result.affectedCount > 0) latest = result.snapshot
+        }
+        latest?.let {
+            persist(it)
+            publish()
+        }
+    }
+
     fun remove(id: String) {
         ensureLoaded()
         val removedType = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) savedItem(id)?.type else null

@@ -118,7 +118,7 @@ internal fun AppGate(
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
         ProfileRepository.loadCachedProfiles()
-        AvatarRepository.fetchAvatars()
+        if (!com.nuvio.app.chao.ChaoTv.SKIPS_LOGIN) AvatarRepository.fetchAvatars()
     }
 
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
@@ -146,8 +146,8 @@ internal fun AppGate(
             profileAvatars.find { it.id == avatarId }
         }
         NativeTabBridge.publishProfileTabIcon(
-            name = activeProfile?.name,
-            avatarColorHex = activeProfile?.avatarColorHex,
+            name = activeProfile?.name.takeUnless { com.nuvio.app.chao.ChaoTv.SKIPS_LOGIN },
+            avatarColorHex = activeProfile?.avatarColorHex.takeUnless { com.nuvio.app.chao.ChaoTv.SKIPS_LOGIN },
             avatarImageUrl = activeProfile?.let { profileAvatarImageUrl(it, avatarItem) },
             avatarBackgroundColorHex = avatarItem?.bgColor,
         )
@@ -375,6 +375,7 @@ internal fun AppGate(
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
+                com.nuvio.app.chao.ChaoTv.ensureHouseProfile()
                 if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
                     enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
                 }

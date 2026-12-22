@@ -113,8 +113,17 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
     return onClick.takeIf { available }
 }
 
-private fun SettingsPage.isEnabledByPolicy(): Boolean =
+internal fun SettingsPage.isEnabledByPolicy(): Boolean =
     when (this) {
+        SettingsPage.Account,
+        SettingsPage.Integrations,
+        SettingsPage.TmdbEnrichment,
+        SettingsPage.MdbListRatings,
+        SettingsPage.Debrid,
+        SettingsPage.TraktAuthentication,
+        SettingsPage.MediaServers,
+        SettingsPage.MediaServer,
+        -> com.nuvio.app.chao.ChaoTv.SHOWS_THIRD_PARTY_INTEGRATIONS
         SettingsPage.SupportersContributors -> AppFeaturePolicy.supportersContributorsPageEnabled
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
@@ -956,7 +965,7 @@ private fun TabletSettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
+                visibleSettingsCategories.forEach { category ->
                     SettingsSidebarItem(
                         label = stringResource(category.labelRes),
                         icon = category.icon,

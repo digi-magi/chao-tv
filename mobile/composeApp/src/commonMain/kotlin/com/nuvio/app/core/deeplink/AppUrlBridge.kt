@@ -59,13 +59,13 @@ fun buildMetaDeepLinkUrl(
     type: String,
     id: String,
 ): String = buildString {
-    append("nuvio://meta?type=")
+    append("chaotv://meta?type=")
     append(type.trim().encodeURLParameter())
     append("&id=")
     append(id.trim().encodeURLParameter())
 }
 
-fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
+fun buildDownloadsDeepLinkUrl(): String = "chaotv://downloads"
 
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
     val parsedUrl = runCatching { Url(url) }.getOrNull() ?: return null
@@ -82,7 +82,7 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
     if (scheme == "https") {
         return if (host == "nuvio.tv" && pathSegments.firstOrNull() == "party") partyDeepLink(pathSegments.getOrNull(1)) else null
     }
-    if (scheme != "nuvio") return null
+    if (scheme != "chaotv") return null
 
     return when (host) {
         "meta" -> {
@@ -103,6 +103,11 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "downloads" -> AppDeepLink.Downloads
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
+
+        // chaotv://addon?url=<manifest>: keeps http and the port, unlike a bare host link.
+        "addon" -> firstParameter(parsedUrl, "url")
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let(AppDeepLink::AddonInstall)
 
         "auth" -> null
 

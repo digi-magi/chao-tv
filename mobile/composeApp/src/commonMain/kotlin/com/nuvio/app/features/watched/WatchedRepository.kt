@@ -794,6 +794,24 @@ object WatchedRepository {
         )
     }
 
+    /** Chao Sync: rows from the house hub, with their own dates; nothing is pushed upstream. */
+    internal fun applyExternalWatched(upserts: Collection<WatchedItem>, removals: Collection<WatchedItem>) {
+        ensureLoaded()
+        if (upserts.isEmpty() && removals.isEmpty()) return
+        itemsStore.update { nuvioItems, _, dirtyNuvioKeys, _ ->
+            upserts.forEach { item ->
+                nuvioItems[watchedItemKey(item.type, item.id, item.season, item.episode)] = item
+            }
+            removals.forEach { item ->
+                val key = watchedItemKey(item.type, item.id, item.season, item.episode)
+                nuvioItems.remove(key)
+                dirtyNuvioKeys.remove(key)
+            }
+        }
+        publish()
+        persist()
+    }
+
     internal fun markWatchedLocally(items: Collection<WatchedItem>) {
         markWatched(items = items, trackerHistorySync = WatchedTrackerHistorySync.Skip, syncRemote = false)
     }

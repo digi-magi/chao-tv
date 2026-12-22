@@ -79,6 +79,10 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
 
     val runtime = remember { PlayerScreenRuntime(args) }
     runtime.args = args
+    androidx.compose.runtime.DisposableEffect(runtime) {
+        com.nuvio.app.chao.ChaoLink.playerOpened(runtime)
+        onDispose { com.nuvio.app.chao.ChaoLink.playerClosed(runtime) }
+    }
 
     // The engine publishes a playback snapshot every 250ms. Reading the raw snapshot from this
     // scope would recompose the whole player subtree four times per second, so the values
