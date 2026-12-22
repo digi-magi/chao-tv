@@ -5,7 +5,7 @@ name: iPhone smoke test
 on:
   workflow_dispatch:
   push:
-    branches: [iphone]
+    branches: [iphone, iphone-smoke]
     paths:
       - '.github/workflows/smoke-ios.yml'
       - '.github/smoke/**'
@@ -15,7 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  smoke:
+  # The slow part. Put a run id in .github/smoke/reuse-run.txt to test that
+  # run's app again without a rebuild (for changes to the test itself).
+  build:
     runs-on: xcode-27
     timeout-minutes: 100
     defaults:
@@ -27,24 +29,34 @@ jobs:
       MPVKIT_COMMIT: 8069ee2b99f57ecaea06e14b1e0884ed0dc70275
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse an earlier build?
+        id: reuse
+        run: echo "run=$(tr -dc 0-9 < ../.github/smoke/reuse-run.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
+        if: steps.reuse.outputs.run == ''
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.reuse.outputs.run == ''
+        with:
+          cache-read-only: false
       - name: Cache Kotlin Native
+        if: steps.reuse.outputs.run == ''
         uses: actions/cache@v4
         with:
           path: ~/.konan
           key: konan-sim-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mobile/gradle/libs.versions.toml') }}
           restore-keys: konan-
       - name: Fetch MPVKit (pinned)
+        if: steps.reuse.outputs.run == ''
         run: |
           rm -rf MPVKit
           git init -q MPVKit
           git -C MPVKit fetch -q --depth 1 https://github.com/NuvioMedia/MPVKit.git "$MPVKIT_COMMIT"
           git -C MPVKit checkout -q FETCH_HEAD
       - name: Local properties (placeholders)
+        if: steps.reuse.outputs.run == ''
         run: |
           {
             echo 'NUVIO_SUPABASE_URL=https://supabase.invalid'
@@ -52,33 +64,46 @@ jobs:
             echo 'INTRODB_API_URL=https://api.introdb.app/'
           } > local.properties
       - name: Build for the simulator
+        if: steps.reuse.outputs.run == ''
         run: |
           env ORG_GRADLE_PROJECT_org.gradle.jvmargs="-Xmx4608M -Dfile.encoding=UTF-8" \
             xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/sim ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Pack the app
+        if: steps.reuse.outputs.run == ''
+        run: tar czf build/app.tgz -C build/sim/Build/Products/Debug-iphonesimulator Nuvio.app
+      - uses: actions/upload-artifact@v4
+        if: steps.reuse.outputs.run == ''
+        with:
+          name: sim-app
+          path: mobile/build/app.tgz
+          retention-days: 7
+          compression-level: 0
+    outputs:
+      run: ${{ steps.reuse.outputs.run || github.run_id }}
+
+  smoke:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sim-app
+          run-id: ${{ needs.build.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Run it
-        run: |
-          mkdir -p build/smoke
-          python3 ../.github/smoke/fake_hub.py build/smoke/hub.json &
-          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if "Pro Max" in x["name"]][-1])')
-          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
-          app=com.digimagi.chaotv.iphone
-          xcrun simctl install "$udid" build/sim/Build/Products/Debug-iphonesimulator/Nuvio.app
-          shot() { xcrun simctl io "$udid" screenshot "build/smoke/$1.png" || true; }
-          xcrun simctl launch "$udid" $app
-          sleep 3; shot 01-start; sleep 25; shot 02-first-home
-          xcrun simctl openurl "$udid" 'chaotv://addon?url=http%3A%2F%2F127.0.0.1%3A7000%2Fmanifest.json'
-          for i in $(seq 10 45); do sleep 4; shot "$i"; done
-          pid=$(xcrun simctl spawn "$udid" launchctl list | grep $app || true); echo "running: $pid"
-          xcrun simctl terminate "$udid" $app || true
-          xcrun simctl launch "$udid" $app; sleep 40; shot 90-relaunch
-          xcrun simctl spawn "$udid" log show --last 8m --style compact --predicate 'process == "Nuvio"' > build/smoke/app.log 2>&1 || true
-          cp ~/Library/Logs/DiagnosticReports/Nuvio* build/smoke/ 2>/dev/null || true
-          test -n "$pid"
+        run: bash .github/smoke/run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: iphone-smoke
-          path: mobile/build/smoke
+          path: smoke
           retention-days: 7

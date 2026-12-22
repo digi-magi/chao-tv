@@ -117,7 +117,8 @@ class MdbListAuthStore(
         true
     }
 
-    private fun load(profileId: Int): MdbListStoredAuth = persistence.read(profileId)?.let { value ->
+    // This runs at startup: an unreadable Keychain must mean "signed out", not a crash.
+    private fun load(profileId: Int): MdbListStoredAuth = runCatching { persistence.read(profileId) }.getOrNull()?.let { value ->
         runCatching { json.decodeFromString<MdbListStoredAuth>(value) }.getOrNull()
     }?.takeIf { value ->
         value.tokens == null || (value.tokens.accessToken.isNotBlank() && value.tokens.refreshToken.isNotBlank())
