@@ -60,6 +60,7 @@ final class ChaoSync {
     func syncNow() async {
         await exclusive {
             guard let hub = await ChaoLink.shared.resolveHub() else { return }
+            self.forgetEmptiedStores()
             // Never push a table whose pull failed: we'd be guessing at the hub's state.
             if await self.pull(hub: hub) { await self.push(hub: hub) }
             await self.syncTable(hub: hub, table: "library")
@@ -87,6 +88,7 @@ final class ChaoSync {
             guard !Task.isCancelled, let self else { return }
             await self.exclusive {
                 guard let hub = await ChaoLink.shared.resolveHub() else { return }
+                self.forgetEmptiedStores()
                 await self.push(hub: hub)
                 await self.syncTable(hub: hub, table: "library", pullFirst: false)
                 await self.syncTable(hub: hub, table: "watched", pullFirst: false)
@@ -108,6 +110,37 @@ final class ChaoSync {
     /// the hub's copy is pulled again instead. Same rule on every Chao TV app
     /// and on the hub.
     static func isMassRemoval(gone: Int, known: Int) -> Bool { gone > 20 && gone * 2 > known }
+
+    /// A small marker file sits next to each store and shares its fate. When it is
+    /// missing or not the one this bookkeeping belongs to, tvOS emptied the store
+    /// (the app then refills the ledger from the shorter Continue Watching list)
+    /// or another profile is active. A missing row proves nothing then: forget the
+    /// bookkeeping, so nothing is sent as removed and the hub's copy is pulled again.
+    private func forgetEmptiedStores() {
+        let stores: [(table: String, directory: String, profile: String?)] = [
+            ("progress", "WatchProgressLedger", WatchProgressLedger.activeProfileId),
+            ("library", "LibraryStore", LibraryStore.activeProfileId),
+            ("watched", "WatchedStore", WatchedStore.activeProfileId),
+        ]
+        for store in stores {
+            let file = "chaotv.sync.marker.\(store.profile ?? "")"
+            let ours = "chaotv.sync.\(store.table).marker"
+            let found = LargePayloadStore.read(key: file, directory: store.directory)
+                .flatMap { String(data: $0, encoding: .utf8) }
+            if let found, found == defaults.string(forKey: ours) { continue }
+            print("[ChaoSync] \(store.table): storage is new or was emptied; pulling everything")
+            if store.table == "progress" {
+                pushed = [:]
+                defaults.set(0, forKey: cursorKey)
+            } else {
+                setTableState(store.table, [:])
+                defaults.set(0, forKey: "chaotv.sync.\(store.table).cursor")
+            }
+            let marker = found ?? "chaosync \(UUID().uuidString)"
+            if found == nil { LargePayloadStore.write(Data(marker.utf8), key: file, directory: store.directory) }
+            defaults.set(marker, forKey: ours)
+        }
+    }
 
     private static func ms(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
 

@@ -9,7 +9,7 @@ T0 = now() - 40 * 86_400_000
 MOVIES = ['tt0111161', 'tt0068646', 'tt0468569', 'tt0071562', 'tt0050083', 'tt0108052', 'tt0167260', 'tt0110912',
           'tt0120737', 'tt0060196', 'tt0109830', 'tt0137523', 'tt0167261', 'tt1375666', 'tt0080684', 'tt0133093',
           'tt0099685', 'tt0073486', 'tt0114369', 'tt0038650', 'tt0047478', 'tt0102926', 'tt0317248', 'tt0120815',
-          'tt0118799', 'tt0120689', 'tt0816692', 'tt0076759', 'tt0103064', 'tt0088763', 'tt9999999999']  # last one: unknown to Cinemeta
+          'tt0118799', 'tt0120689', 'tt0816692', 'tt0076759', 'tt0103064', 'tt0088763', *(f'tt999999999{n}' for n in range(8))]  # last eight: unknown to Cinemeta
 rows = {'progress': {}, 'library': {}, 'watched': {}}
 def seed(table, key, stamp, **body): rows[table][key] = (now(), dict(key=key, updatedAt=stamp, **body))
 for i, m in enumerate(MOVIES):

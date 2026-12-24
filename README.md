@@ -108,6 +108,7 @@ The `upstream` remote is `bobsupra/NuvioTVOS`. Chao TV's changes are kept small 
 
 ### Sync safety (Apple TV build 11 + Google TV build 7 + iPhone build 2)
 - **An emptied device can no longer empty the house.** tvOS may clear the folder the Library, watched marks and progress live in. The app used to read that as "everything was removed" and tell every device. A mass removal (more than 20 rows and more than half the table) is now refused, and the hub's copy is pulled again.
+- **A half-refilled Apple TV sends no removals either.** After such a clean-up the app refills its progress from the shorter Continue Watching list, so up to half the history could still look removed. A small marker file next to each store now tells the app its storage was emptied; it then sends no removals and pulls everything from the hub.
 - **Rows are no longer lost when Cinemeta is down** (both TVs): the row's own name and poster are used, and a row a device could not store is never reported as removed.
 - **Big restores happen in one write** with the original dates (both TVs).
 - **One sync pass at a time** on the Apple TV, so a push can't overwrite the bookkeeping of a pull.

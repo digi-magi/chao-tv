@@ -28,6 +28,7 @@ stores() { find "$(box)/Library" \( -path '*LibraryStore*' -o -path '*WatchedSto
 rows() { python3 - "$@" <<'P'
 import base64, json, sys
 for f in sys.argv[1:]:
+    if open(f, 'rb').read(8) == b'chaosync': continue  # the sync's marker file
     d = json.load(open(f)); d = d.get('items', d) if isinstance(d, dict) else d
     print(f.split('/')[-2], len(d))
 P
