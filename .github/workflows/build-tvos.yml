@@ -16,6 +16,8 @@ on:
       - '.github/workflows/check-ios-kotlin.yml'
       - '.github/workflows/smoke-ios.yml'
       - '.github/smoke/**'
+      - '.github/workflows/smoke-tvos.yml'
+      - '.github/smoke-tv/**'
 
 concurrency:
   group: build-tvos

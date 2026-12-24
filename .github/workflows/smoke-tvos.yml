@@ -1,0 +1,46 @@
+name: Apple TV sync test
+
+# Runs the Apple TV app in the simulator against a fake hub, empties its storage
+# (tvOS may do that by itself) and checks that nothing is lost on the hub.
+# Input `ref`: which code to test; the test itself always comes from this branch.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to test
+        default: main
+
+jobs:
+  smoke:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/checkout@v4
+        with:
+          path: test
+          sparse-checkout: .github/smoke-tv
+      - name: Install Tuist (version pinned in mise.toml)
+        run: |
+          brew install mise
+          mise trust --yes mise.toml
+          mise install
+      - name: Build for the simulator
+        run: |
+          (cd tvosApp && mise exec -- tuist generate --no-open)
+          xcodebuild -workspace tvosApp/NuvioTV.xcworkspace -scheme NuvioTV -configuration Debug \
+            -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath sim \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO -quiet build
+          tar czf app.tgz -C sim/Build/Products/Debug-appletvsimulator NuvioTV.app
+      - name: Run it
+        run: |
+          mkdir -p .github && rm -rf .github/smoke-tv && cp -R test/.github/smoke-tv .github/
+          bash .github/smoke-tv/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: appletv-sync-test
+          path: smoke
+          retention-days: 14
