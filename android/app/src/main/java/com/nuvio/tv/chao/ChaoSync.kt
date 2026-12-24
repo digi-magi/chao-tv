@@ -92,8 +92,8 @@ class ChaoSync @Inject constructor(
 
     suspend fun syncNow() = mutex.withLock {
         val hub = resolveHub() ?: return@withLock
-        pull(hub)
-        pushLocked(hub)
+        // Never push a table whose pull failed: we'd be guessing at the hub's state.
+        if (pull(hub)) pushLocked(hub)
         syncTable(hub, "library")
         syncTable(hub, "watched")
     }
@@ -131,16 +131,40 @@ class ChaoSync @Inject constructor(
         prefs.edit().putString("$table.pushed", o.toString()).apply()
     }
 
+    /**
+     * A store that failed to load (corrupt file, cleared data) looks like
+     * "everything was removed". Real clean-ups are a few titles at a time, so a
+     * mass removal is never sent: the hub's copy is pulled again instead. Same
+     * rule on every Chao TV app and on the hub.
+     */
+    private fun isMassRemoval(gone: Int, known: Int) = gone > 20 && gone * 2 > known
+
+    private class Key(val type: String, val id: String, val season: Int?, val episode: Int?)
+
+    /** `type:id` or `type:id:season:episode`; the id itself may contain colons (kitsu:123). */
+    private fun splitKey(key: String): Key? {
+        val parts = key.split(":")
+        if (parts.size < 2 || parts[0].isBlank() || parts[1].isBlank()) return null
+        val season = parts[parts.size - 2].toIntOrNull(); val episode = parts.last().toIntOrNull()
+        return if (parts.size >= 4 && season != null && episode != null) {
+            Key(parts[0], parts.subList(1, parts.size - 2).joinToString(":"), season, episode)
+        } else {
+            Key(parts[0], parts.drop(1).joinToString(":"), null, null)
+        }
+    }
+
     private suspend fun syncTable(hub: String, table: String, pullFirst: Boolean = true) {
         val sent = loadTable(table)
         if (pullFirst) {
             val cursor = prefs.getLong("$table.cursor", 0L)
             val (code, text) = http("GET", "$hub/$table?since=$cursor", null, 10_000)
-            if (code == 200 && text != null) {
-                val obj = JSONObject(text)
-                val items = obj.optJSONArray("items") ?: JSONArray()
+            if (code != 200 || text == null) return
+            val obj = JSONObject(text)
+            val items = obj.optJSONArray("items") ?: JSONArray()
+            if (items.length() > 0) {
                 val local = localRows(table)
                 val profileId = profileManager.activeProfileId.value
+                val marks = ArrayList<com.nuvio.tv.domain.model.WatchedItem>()
                 applyingRemote = true
                 try {
                     for (i in 0 until items.length()) {
@@ -150,10 +174,8 @@ class ChaoSync @Inject constructor(
                         val updatedAt = item.optLong("updatedAt")
                         val mine = local[key]
                         if (mine != null && mine.first > updatedAt) continue
-                        val parts = key.split(":")
-                        if (parts.size < 2) continue
-                        val type = parts[0]; val id = parts[1]
-                        val season = parts.getOrNull(2)?.toIntOrNull(); val episode = parts.getOrNull(3)?.toIntOrNull()
+                        val k = splitKey(key) ?: continue
+                        val type = k.type; val id = k.id; val season = k.season; val episode = k.episode
                         if (item.optBoolean("deleted")) {
                             if (mine != null) {
                                 if (table == "library") {
@@ -176,19 +198,36 @@ class ChaoSync @Inject constructor(
                                 description = meta?.optString("description")?.takeIf { it.isNotBlank() },
                                 releaseInfo = meta?.optString("releaseInfo")?.takeIf { it.isNotBlank() }))
                         } else {
-                            watchedPrefs.markAsWatched(com.nuvio.tv.domain.model.WatchedItem(
+                            marks += com.nuvio.tv.domain.model.WatchedItem(
                                 contentId = id, contentType = type, title = name, season = season, episode = episode,
-                                watchedAt = item.optLong("watchedAt", updatedAt), poster = poster), profileId)
+                                watchedAt = item.optLong("watchedAt", updatedAt), poster = poster)
                         }
                         sent[key] = Long.MAX_VALUE / 2   // applied from the hub: never echo it back as new
                     }
+                    // One write for all of them: a first sync is thousands of rows.
+                    watchedPrefs.markAsWatchedBatch(marks, profileId)
                 } finally {
                     applyingRemote = false
                 }
-                prefs.edit().putLong("$table.cursor", obj.optLong("now", cursor)).apply()
+                // A row the store did not take must not look like a local removal.
+                val present = localRows(table).keys
+                for (i in 0 until items.length()) {
+                    val key = items.optJSONObject(i)?.optString("key") ?: continue
+                    if (key !in present) sent.remove(key)
+                }
+                // Saved with the cursor: if the push below fails, these rows still count as the hub's.
+                saveTable(table, sent)
             }
+            prefs.edit().putLong("$table.cursor", obj.optLong("now", cursor)).apply()
         }
         val local = localRows(table)
+        val gone = sent.keys.filter { it !in local }
+        if (isMassRemoval(gone.size, sent.size)) {
+            Log.w(TAG, "refusing to remove ${gone.size} of ${sent.size} $table rows; pulling again")
+            saveTable(table, emptyMap())
+            prefs.edit().putLong("$table.cursor", 0L).apply()
+            return
+        }
         val out = JSONArray()
         for ((key, row) in local) {
             if ((sent[key] ?: -1L) >= row.first) continue
@@ -196,8 +235,8 @@ class ChaoSync @Inject constructor(
             sent[key] = row.first
         }
         val now = System.currentTimeMillis()
-        for (key in sent.keys.toList()) {
-            if (!local.containsKey(key)) { out.put(JSONObject().put("key", key).put("updatedAt", now).put("deleted", true)); sent.remove(key) }
+        for (key in gone) {
+            out.put(JSONObject().put("key", key).put("updatedAt", now).put("deleted", true)); sent.remove(key)
         }
         if (out.length() > 0) {
             val (code, _) = http("PUT", "$hub/$table", JSONObject().put("device", ChaoLink.deviceName()).put("items", out).toString(), 15_000)
@@ -205,6 +244,9 @@ class ChaoSync @Inject constructor(
         }
         saveTable(table, sent)
     }
+
+    /** Forget the hub after it stops answering, so a moved or replaced add-on is found without a restart. */
+    fun forgetHub() { hubBase = null }
 
     // ---- hub discovery: the origin of whichever installed add-on answers /chaotv/devices
     suspend fun resolveHub(): String? {
@@ -229,6 +271,13 @@ class ChaoSync @Inject constructor(
         val profileId = profileManager.activeProfileId.value
         val local = progressPrefs.getAllRawEntries(profileId)
         val sent = loadPushed()
+        val gone = sent.keys.filter { it !in local }
+        if (isMassRemoval(gone.size, sent.size)) {
+            Log.w(TAG, "refusing to remove ${gone.size} of ${sent.size} progress rows; pulling again")
+            savePushed(emptyMap())
+            prefs.edit().putLong(KEY_CURSOR, 0L).apply()
+            return
+        }
         val items = JSONArray()
         for ((key, p) in local) {
             if (p.source != WatchProgress.SOURCE_LOCAL && p.source != WatchProgress.SOURCE_REMOTE_PLAYBACK) continue
@@ -238,11 +287,9 @@ class ChaoSync @Inject constructor(
             sent[key] = p.lastWatched
         }
         val now = System.currentTimeMillis()
-        for (key in sent.keys.toList()) {
-            if (!local.containsKey(key)) {
-                items.put(JSONObject().put("key", key).put("updatedAt", now).put("deleted", true))
-                sent.remove(key)
-            }
+        for (key in gone) {
+            items.put(JSONObject().put("key", key).put("updatedAt", now).put("deleted", true))
+            sent.remove(key)
         }
         if (items.length() == 0) return
         val body = JSONObject().put("device", ChaoLink.deviceName()).put("items", items).toString()
@@ -251,10 +298,11 @@ class ChaoSync @Inject constructor(
     }
 
     // ---- pull
-    private suspend fun pull(hub: String) {
+    /** True when the hub answered. */
+    private suspend fun pull(hub: String): Boolean {
         val cursor = prefs.getLong(KEY_CURSOR, 0L)
         val (code, text) = http("GET", "$hub/progress?since=$cursor", null, 10_000)
-        if (code != 200 || text == null) return
+        if (code != 200 || text == null) return false
         val obj = JSONObject(text)
         val items = obj.optJSONArray("items") ?: JSONArray()
         val profileId = profileManager.activeProfileId.value
@@ -284,6 +332,9 @@ class ChaoSync @Inject constructor(
             applyingRemote = true
             try {
                 progressPrefs.applyRemoteChanges(upserts = upserts, deletes = deletes, profileId = profileId)
+                // A row the store did not take must not look like a local removal.
+                val present = progressPrefs.getAllRawEntries(profileId).keys
+                upserts.keys.forEach { if (it !in present) sent.remove(it) }
                 savePushed(sent)
             } finally {
                 applyingRemote = false
@@ -291,6 +342,7 @@ class ChaoSync @Inject constructor(
             Log.i(TAG, "pulled ${upserts.size} upserts, ${deletes.size} deletes")
         }
         prefs.edit().putLong(KEY_CURSOR, obj.optLong("now", cursor)).apply()
+        return true
     }
 
     // ---- conversion (wire = seconds, local = ms)

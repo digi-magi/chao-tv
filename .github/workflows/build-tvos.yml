@@ -13,6 +13,9 @@ on:
       - 'mobile/**'
       - '.github/workflows/build-ios.yml'
       - '.github/workflows/build-android.yml'
+      - '.github/workflows/check-ios-kotlin.yml'
+      - '.github/workflows/smoke-ios.yml'
+      - '.github/smoke/**'
 
 concurrency:
   group: build-tvos

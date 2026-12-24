@@ -39,7 +39,7 @@ object ChaoSeasonal {
     suspend fun fetch(addonRepository: AddonRepository): CatalogRow? = withContext(Dispatchers.IO) {
         val hub = resolveHub(addonRepository) ?: return@withContext null
         val (code, body) = runCatching { ChaoSync.http("GET", "$hub/seasonal", null, 30_000) }
-            .getOrElse { Log.w(TAG, "fetch failed: ${it.message}"); return@withContext null }
+            .getOrElse { Log.w(TAG, "fetch failed: ${it.message}"); hubBase = null; return@withContext null }
         if (code != 200 || body.isNullOrBlank()) return@withContext null
         val json = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext null
         if (!json.optBoolean("active", false)) return@withContext null

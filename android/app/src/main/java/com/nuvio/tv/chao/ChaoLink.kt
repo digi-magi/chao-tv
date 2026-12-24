@@ -75,6 +75,7 @@ class ChaoLink @Inject constructor(
             val result = runCatching { ChaoSync.http("GET", "$hub/link/poll?device=$name&wait=25", null, 35_000) }
             val (code, text) = result.getOrElse { 0 to null }
             if (code != 200 || text == null) {
+                chaoSync.forgetHub()
                 delay(backoff); backoff = (backoff * 2).coerceAtMost(30_000); continue
             }
             backoff = 2_000L
@@ -209,9 +210,13 @@ class ChaoLink @Inject constructor(
 
     /** "This" = explicit id/type, else what's playing, else the open details page. */
     private suspend fun thisAction(cmd: String, a: JSONObject): JSONObject {
-        val playing = player?.get()?.uiState?.value
+        val vm = player?.get()
+        val playing = vm?.uiState?.value
+        val playingId = vm?.chaoContentId
+        val explicit = a.optString("id").isNotBlank()
         val (id, type) = when {
-            a.optString("id").isNotBlank() -> a.optString("id") to a.optString("type", if (a.has("season")) "series" else "movie")
+            explicit -> a.optString("id") to a.optString("type", if (a.has("season")) "series" else "movie")
+            playingId != null -> playingId to (vm?.chaoContentType ?: "movie")
             currentDetails != null -> currentDetails!!
             else -> return fail("nothing on screen to act on - give id and type")
         }
@@ -236,8 +241,10 @@ class ChaoLink @Inject constructor(
                 return ok(JSONObject().put("title", title).put("inLibrary", add))
             }
             "watched", "unwatched" -> {
-                val season = if (a.has("season")) a.optInt("season") else null
-                val episode = if (a.has("episode")) a.optInt("episode") else null
+                // "This" while an episode plays = that episode, as on the Apple TV.
+                val onAir = !explicit && playingId != null
+                val season = if (a.has("season")) a.optInt("season") else if (onAir) vm?.chaoSeason else null
+                val episode = if (a.has("episode")) a.optInt("episode") else if (onAir) vm?.chaoEpisode else null
                 val videoId = if (season != null && episode != null) "$id:$season:$episode" else id
                 val what = if (season != null && episode != null) "$title S${season}E$episode" else title
                 if (cmd == "watched") {

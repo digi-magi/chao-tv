@@ -109,6 +109,12 @@ class PlayerViewModel @Inject constructor(
         com.nuvio.tv.chao.ChaoLink.player = java.lang.ref.WeakReference(this)  // Chao TV agent link
     }
 
+    // Chao TV agent link: what "this" means while something plays.
+    val chaoContentId: String? get() = controller.contentId?.takeIf { it.isNotBlank() }
+    val chaoContentType: String? get() = controller.contentType
+    val chaoSeason: Int? get() = controller.currentSeason
+    val chaoEpisode: Int? get() = controller.currentEpisode
+
     init {
         // Release trailer player codec resources so the full-screen player can
         // claim hardware decoders without contention (prevents black screen).

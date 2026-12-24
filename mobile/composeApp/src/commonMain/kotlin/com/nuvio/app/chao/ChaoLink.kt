@@ -116,6 +116,8 @@ internal object ChaoLink {
                 timeoutMs = 40_000,
             )
             if (reply == null) {
+                // Another installed address may still work (house Wi-Fi vs away from home).
+                ChaoHub.reset()
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(30_000)
                 continue
